@@ -165,6 +165,7 @@ bool Screen::init_()
             sprites.emplace_back(renderer, file.c_str(), x, y, w, h);
             std::cout << sprites.size() << "\n";
             log(sprites[sprites.size() - 1].get_rect());
+            return sprites.size()-1;
         };
         lua_runtime.MOVE = [this](int i, int x, int y, int t)
         {

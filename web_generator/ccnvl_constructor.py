@@ -33,9 +33,9 @@ def fnv1a_32(s: str) -> int:
 
 class CCNVLBuilder:
     
-    def __init__(self, path="../project1/", outname="../build/test2.ccnvl", start_scene="script.bin"):
+    def __init__(self, path="../pokergame/", outname="../build/test2.ccnvl", start_scene="script.bin"):
         if not path:
-            path = "../project1/"
+            path = "../pokergame/"
         if not outname:
             outname = "../build/test2.ccnvl"
         if not start_scene:

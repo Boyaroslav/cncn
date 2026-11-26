@@ -20,6 +20,7 @@ build_macos/
 lcnovel
 dumper
 edisodes/
+pokergame/
 main3.lua
 CMakeCache.txt
 cmake_install.cmake

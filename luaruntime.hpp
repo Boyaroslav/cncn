@@ -57,6 +57,40 @@ public:
         luaL_openlibs(L);
 
         lua_pushlightuserdata(L, this);
+        lua_pushcclosure(L, [](lua_State *L) -> int
+        {
+            const char *file = luaL_checkstring(L, 1);
+            int status;
+            if (IS_CCNVL)
+            {
+                auto it = ccnvl_resources.find(fnv1a_32(file));
+                if (it == ccnvl_resources.end())
+                    return luaL_error(L, "script not found: %s", file);
+                auto &res = it->second;
+                status = luaL_loadbuffer(L, (const char*)(ccnvl_data + res.offset), res.size, file);
+            }
+            else
+                status = luaL_loadfile(L, file);
+
+            if (status != LUA_OK)
+                return lua_error(L);
+            return 1;
+        }, 1);
+        lua_setglobal(L, "__load_script");
+
+        luaL_dostring(L, R"(
+            local cache = {}
+            function read_script(name)
+                if cache[name] ~= nil then return cache[name] end
+                local chunk = __load_script(name)
+                local result = chunk()
+                if result == nil then result = true end
+                cache[name] = result
+                return result
+            end
+        )");
+
+        lua_pushlightuserdata(L, this);
 
         lua_pushcclosure(L, [](lua_State *L) -> int
                          {
@@ -172,14 +206,15 @@ public:
             int y = luaL_checkinteger(L, 3);
             int w = luaL_checkinteger(L, 4);
             int h = luaL_checkinteger(L, 5);
-
+            int indx = -1;
             if (self->LD)
-                self->LD(text, x, y, w, h);
+                indx = self->LD(text, x, y, w, h);
+            lua_pushinteger(L, indx);  
             
             if (self->should_wait_click(L))
                 return self->yield_until_click(L);
 
-            return 0; }, 1);
+            return 1; }, 1);
 
         lua_setglobal(L, LUA_COMMAND_LOAD_SPRITE);
 
@@ -242,7 +277,7 @@ public:
     std::function<void()> SYNC;
     std::function<void()> CLEAR_LAST;
     std::function<void(const std::string &)> LOG;
-    std::function<void(std::string &, int, int, int, int)> LD;
+    std::function<int(std::string &, int, int, int, int)> LD;
     std::function<void(int, int, int, int)> MOVE;
     std::function<void(int, int, float, float, int, float)>CAMERA_COMMAND;
 
@@ -260,29 +295,31 @@ public:
         }
     }
 
-    void lua_load_buffer(const char *data, ssize_t size, const char *name)
+    void lua_load_buffer(const char *data, ssize_t size, const char *name, lua_State *Lol=nullptr)
     {
-        if (luaL_loadbuffer(L, data, size, name) != LUA_OK)
+        auto LL = Lol == nullptr? L : Lol;
+        if (luaL_loadbuffer(LL, data, size, name) != LUA_OK)
         {
-            printf("[LUA LOAD ERROR] %s\n", lua_tostring(L, -1));
-            lua_pop(L, 1);
+            printf("[LUA LOAD ERROR] %s\n", lua_tostring(LL, -1));
+            lua_pop(LL, 1);
             return;
         }
 
-        if (lua_pcall(L, 0, LUA_MULTRET, 0) != LUA_OK)
+        if (lua_pcall(LL, 0, LUA_MULTRET, 0) != LUA_OK)
         {
-            printf("[LUA RUNTIME ERROR] %s\n", lua_tostring(L, -1));
-            lua_pop(L, 1);
+            printf("[LUA RUNTIME ERROR] %s\n", lua_tostring(LL, -1));
+            lua_pop(LL, 1);
             return;
         }
     }
 
-    void lua_import_file(const char *file)
+    void lua_import_file(const char *file, lua_State *Lol=nullptr)
     {
-        if (luaL_dofile(L, file) != LUA_OK)
+        auto LL = Lol == nullptr? L : Lol;
+        if (luaL_dofile(LL, file) != LUA_OK)
         {
             printf("[LUA_IMPORT ERROR] %s\n", lua_tostring(L, -1));
-            lua_pop(L, 1);
+            lua_pop(LL, 1);
         }
     }
 
@@ -445,12 +482,12 @@ public:
     }
 
 
-    int yield_until_click(lua_State *L)
+    int yield_until_click(lua_State *L, int nn=0) // nn это какая то хуйня неюзай ее пусть - всегда будет1
     {
         auto it = lstate_coroutine.find(L);
         if (it != lstate_coroutine.end())
             it->second.click_waiting = true;
-        return lua_yield(L, 0);
+        return lua_yield(L, nn);
     }
 
 
