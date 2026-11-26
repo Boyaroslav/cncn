@@ -101,6 +101,7 @@ void TextBox::draw(SDL_Renderer *rend)
     if (hidden) return;
     if (!rend) return;
 
+
     SDL_RenderSetClipRect(rend, IS_TOML ? &tb_border : &border);
     if (IS_SPRITE){
         tb_sprite.draw(rend);
@@ -718,4 +719,14 @@ void TextBox::bake_completed(SDL_Renderer* rend)
         msg.be.tex = target;
         msg.be.dst = SDL_Rect{ 0, 0, tex_w, tex_h }; 
     }
+}
+
+void TextBox::add_to_message(std::string t, int i){
+    auto &message = messages[i];
+    message.is_complete = false;
+    if (message.be.tex != nullptr) SDL_DestroyTexture(message.be.tex);
+    message.chars_shown = utf8_len(message.text);
+    message.text += t;
+    
+    
 }

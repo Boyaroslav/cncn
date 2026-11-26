@@ -205,6 +205,7 @@ class TextBox{
         void bake_line();
         void clear_completed();
         void bake_completed(SDL_Renderer* rend);
+        void add_to_message(std::string t, int i);
 
         std::vector<std::vector<text_line>> split_message(message& msg);
         std::vector<std::vector<text_line>> fit_lines(message &msg, int max_width);
