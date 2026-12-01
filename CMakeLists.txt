@@ -8,7 +8,10 @@ file(GLOB SRC
     ${CMAKE_CURRENT_LIST_DIR}/main.cpp
     ${CMAKE_CURRENT_LIST_DIR}/*.cpp
 )
-
+set(SDL_HIDAPI_STEAM OFF CACHE BOOL "" FORCE)
+set(SDL_HIDAPI OFF CACHE BOOL "" FORCE)
+set(SDL_JOYSTICK OFF CACHE BOOL "" FORCE)
+set(SDL_HAPTIC OFF CACHE BOOL "" FORCE)
 
 
 if(SYSTEM_SDL)
@@ -84,8 +87,6 @@ else()
     FetchContent_MakeAvailable(SDL2 SDL2_image SDL2_ttf SDL2_mixer)
     set(SDL_LIBS SDL2::SDL2-static SDL2::image SDL2::ttf SDL2::mixer)
 endif()
-
-
 
 add_subdirectory(
     ${CMAKE_CURRENT_LIST_DIR}/tomlplusplus

@@ -438,3 +438,89 @@ bool if_pixel(SDL_Surface* surf, int x, int y, int nw, int nh){ // провер�
 double camera_x;
 double camera_y;
 double camera_zoom;
+
+
+
+int get_verts(SDL_FRect &r, float perspective[3][3], SDL_Vertex vsp[4]){
+    SDL_Vertex* vs = vsp;
+
+    float rr[][3] = {
+        {r.x, r.y, 1},
+        {r.x + r.w, r.y, 1},
+        {r.x + r.w, r.y + r.h, 1},
+        {r.x, r.y + r.h, 1}
+    };
+
+    SDL_FPoint uv[] = {
+        {0, 0},
+        {1, 0},
+        {1, 1},
+        {0, 1}
+    };
+    float ans[4][3];
+
+    for(int i=0; i<4; i++){
+        for(int j=0; j<3; j++){
+            ans[i][j] = 0;
+            for (int k=0; k<3; k++){
+                ans[i][j] += rr[i][k] * perspective[k][j];
+            }
+        }
+    }
+    for(int i=0; i<4; i++){
+        ans[i][0] /= ans[i][2];
+        ans[i][1] /= ans[i][2];
+
+        vs[i].position.x = ans[i][0];
+        vs[i].position.y = ans[i][1];
+
+        vs[i].color = SDL_Color{255,255,255,255};
+        vs[i].tex_coord = uv[i];
+    }
+
+
+
+    return 1; 
+}
+
+typedef struct {
+    float x; float y; float z;
+} vec3;
+
+typedef struct{
+    SDL_Vertex vertices[4];
+    SDL_Vertex placed_vertices[4];
+} sprite_vertices;
+
+
+int create_transform_matrix(vec3 pos, vec3 rot, vec3 scale, float** perspective){
+    perspective = (float**)malloc(3 * sizeof(float**));
+    for(int i=0; i<3; i++){
+        *(perspective+i) = (float*)calloc(0.0, 3 * sizeof(float));
+    }
+    perspective[1][1] = 1; perspective[0][0] = 1; perspective[2][2] = 1;
+    
+    // scaling
+    perspective[0][0] *= scale.x;
+    perspective[1][1] *= scale.y;
+    perspective[2][2] *= scale.z;
+
+    // to be continiued ...
+    
+
+    return 1;
+
+
+}
+
+void multm43(float f[4][3], float s[3][3], float ans[4][3]){
+
+    for(int i=0; i<4;i++){
+        ans[i][0] = 0; ans[i][1] = 0; ans[i][2] = 0;
+        for(int j=0; j<3; j++){
+            for(int k=0; k<3; k++){
+                ans[i][j] += f[i][k] * s[k][j];
+            }
+        }
+    }
+}

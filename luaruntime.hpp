@@ -34,6 +34,8 @@
 #define LUA_COMMAND_LOAD_SPRITE "ld"
 #define LUA_COMMAND_MOVE_SPRITE "move"
 #define LUA_COMMAND_CAMERA_COMMAND "camera"
+#define LUA_COMMAND_SPRITE_SET_PERSPECTIVE "sprite_set_perspective"
+
 
 struct LuaCoroutine
 {
@@ -218,6 +220,22 @@ public:
 
         lua_setglobal(L, LUA_COMMAND_LOAD_SPRITE);
 
+        lua_pushcclosure(L, [](lua_State *L) -> int
+                         {
+            auto *self = (LuaRuntime*)lua_touserdata(L, lua_upvalueindex(1));
+            int i = luaL_checkinteger(L, 1);
+            float skx = luaL_checknumber(L, 2);
+            float sky = luaL_checknumber(L, 3);
+
+            if (self->SPRITE_SET_PERSPECTIVE)
+                self->SPRITE_SET_PERSPECTIVE(i, skx, sky); 
+            
+            if (self->should_wait_click(L))
+                return self->yield_until_click(L);
+
+            return 0; }, 1);
+
+        lua_setglobal(L, LUA_COMMAND_SPRITE_SET_PERSPECTIVE);
 
         lua_pushlightuserdata(L, this);
 
@@ -241,7 +259,7 @@ public:
 
         lua_setglobal(L, LUA_COMMAND_MOVE_SPRITE);
 
-                lua_pushlightuserdata(L, this);
+        lua_pushlightuserdata(L, this);
 
         lua_pushcclosure(L, [](lua_State *L) -> int
                          {
@@ -280,6 +298,7 @@ public:
     std::function<int(std::string &, int, int, int, int)> LD;
     std::function<void(int, int, int, int)> MOVE;
     std::function<void(int, int, float, float, int, float)>CAMERA_COMMAND;
+    std::function<void(int, float, float)>SPRITE_SET_PERSPECTIVE;
 
     void sync_vars_to_lua(lua_State *state)
     {
