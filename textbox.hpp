@@ -15,7 +15,7 @@
  */
 
 
-#include "sprite.hpp"
+#include "layers.hpp"
 #include "interface.hpp"
 
 Font main_font;
