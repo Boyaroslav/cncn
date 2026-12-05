@@ -20,7 +20,6 @@
 #include "menus.hpp"
 
 
-
 bool Screen::init_()
     {
         
@@ -83,6 +82,7 @@ bool Screen::init_()
             log("SDL_CreateWindow error");
             return false;
         }
+        //SDL_GLContext glContext = SDL_GL_CreateContext(window);
 
         renderer = SDL_CreateRenderer(
             window,
@@ -178,6 +178,11 @@ bool Screen::init_()
 
         lua_runtime.CAMERA_COMMAND = [this](int tx, int ty, double zoom, double angle, int type, double duration){
             camera->add_operation(tx, ty, zoom, angle, type, duration);
+        };
+        lua_runtime.SPRITE_SET_PERSPECTIVE = [this](int i, float skewx, float skewy){
+            if(i<0) i = sprites.size() - i;
+            if(i > sprites.size() || i < 0) log("Lua Runtime: Index out of range error.");
+            else sprites[i].set_perspective(skewx, skewy);
         };
         return true;
 }

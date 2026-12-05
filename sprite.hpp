@@ -29,6 +29,8 @@ struct sprite_region { // for atlas
     SDL_Rect rect;
 };
 
+static const int idx[6] = {0, 1, 2, 0, 2, 3};
+
 class Sprite {
 
 private:
@@ -48,6 +50,14 @@ private:
     float hide_transition = -1.0f;
     float scale_transition = 0.0f;
     float rotate_transition = 0.0f;
+
+    float perspective[3][3] = {
+        {1, 0, 0},
+        {0, 1, 0},
+        {0, 0, 1}
+    };
+    sprite_vertices vertices;
+    bool IS_PERSPECTIVE = 0;
 
     double sx; //start x y (before transition started)
     double sy;
@@ -238,26 +248,44 @@ public:
         }
         SDL_SetRenderDrawBlendMode(rend, SDL_BLENDMODE_BLEND);
         SDL_FRect r_ = placed_rect(rect);
+
+        // тут надо пересчитать перспективные корды
         if((future_index == -1) && hide_transition >= 0.0f){
-            SDL_SetTextureAlphaMod(textures[current_index].texture, Uint8(hide_transition * 255));
-            SDL_RenderCopyExF(rend, textures[current_index].texture, nullptr, &r_, angle, nullptr, SDL_FLIP_NONE);     
+            if(IS_PERSPECTIVE)
+             {update_placed_vertices_a(Uint8(hide_transition * 255)); SDL_RenderGeometry(rend, textures[current_index].texture, vertices.placed_vertices, 4, idx, 6);}
+            else {SDL_SetTextureAlphaMod(textures[current_index].texture, Uint8(hide_transition * 255)); SDL_RenderCopyExF(rend, textures[current_index].texture, nullptr, &r_, angle, nullptr, SDL_FLIP_NONE);}
+            
+        
         }
         else if ((future_index == -1) && in_fade) {
-            SDL_SetTextureAlphaMod(textures[current_index].texture, 255);
-            SDL_RenderCopyExF(rend, textures[current_index].texture, nullptr, &r_, angle, nullptr, SDL_FLIP_NONE);
+            
+            if(IS_PERSPECTIVE) {
+                update_placed_vertices_a(255);
+                SDL_RenderGeometry(rend, textures[current_index].texture, vertices.placed_vertices, 4, idx, 6);}
+                else {
+                    SDL_SetTextureAlphaMod(textures[current_index].texture, 255);
+                    SDL_RenderCopyExF(rend, textures[current_index].texture, nullptr, &r_, angle, nullptr, SDL_FLIP_NONE);}
         }
         else {
-            if(in_fade){SDL_SetTextureAlphaMod(textures[current_index].texture, 255);
-                SDL_RenderCopyExF(rend, textures[current_index].texture, nullptr, &r_, angle, nullptr, SDL_FLIP_NONE);
+            if(in_fade){
+                if(IS_PERSPECTIVE) {
+                    update_placed_vertices_a(255);
+                    SDL_RenderGeometry(rend, textures[current_index].texture, vertices.placed_vertices, 4, idx, 6);}
+                else{
+                    SDL_SetTextureAlphaMod(textures[current_index].texture, 255);
+                         SDL_RenderCopyExF(rend, textures[current_index].texture, nullptr, &r_, angle, nullptr, SDL_FLIP_NONE);}
             }
             SDL_SetTextureAlphaMod(textures[future_index].texture, Uint8(transition_alpha * 255));
             //set_rect(textures[current_index].rect);
 
-        
+            int r;
             //set_rect(textures[future_index].rect);
-            SDL_RenderCopyExF(rend, textures[future_index].texture, nullptr, &r_, angle, nullptr, SDL_FLIP_NONE);
-
-            SDL_SetTextureAlphaMod(textures[future_index].texture, 255);
+            if(IS_PERSPECTIVE) {
+                update_placed_vertices_a(Uint8(transition_alpha * 255));
+                SDL_RenderGeometry(rend, textures[future_index].texture, vertices.placed_vertices, 4, idx, 6);}
+            else{
+                SDL_RenderCopyExF(rend, textures[future_index].texture, nullptr, &r_, angle, nullptr, SDL_FLIP_NONE);}
+ 
         }
         if(in_fade)SDL_SetTextureAlphaMod(textures[current_index].texture, 255);
     }
@@ -281,6 +309,67 @@ public:
         transition_alpha = 0.0f; in_fade = false;
         hide_transition = -1.0f;
 
+    }
+
+    bool set_perspective(float p[3][3]){
+        for(int i=0; i<3;i++){
+            perspective[i][0] = p[i][0];
+            perspective[i][1] = p[i][1];
+            perspective[i][2] = p[i][2];
+        }
+        IS_PERSPECTIVE = 1;
+        return IS_PERSPECTIVE;
+    }
+    bool set_perspective(sprite_vertices &sv){
+        vertices = sv;
+
+        return IS_PERSPECTIVE;
+    }
+    bool set_perspective(float skx, float sky) {
+        perspective[0][0] = 1.0f; perspective[0][1] = sky; perspective[0][2] = 0.0f;
+        perspective[1][0] = skx; perspective[1][1] = 1.0f; perspective[1][2] = 0.0f;
+        perspective[2][0] = 0.0f; perspective[2][1] = 0.0f; perspective[2][2] = 1.0f;
+
+        //if (!vertices.vertices || 4 != 4)
+        //    return false;
+
+        float corners[4][3] = {
+            {rect.x, rect.y, 1},
+            {rect.x + rect.w, rect.y, 1},
+            {rect.x + rect.w, rect.y + rect.h, 1},
+            {rect.x, rect.y + rect.h, 1}
+        };
+
+        SDL_FRect rrr = {0.0, 0.0, rect.w, rect.h};
+
+        get_verts(rrr, perspective, vertices.vertices);
+        for(int i=0; i<4;i++){
+            vertices.placed_vertices[i].position = vertices.vertices[i].position;
+            vertices.placed_vertices[i].color = vertices.vertices[i].color;
+            vertices.placed_vertices[i].tex_coord = vertices.vertices[i].tex_coord;
+        }
+
+        IS_PERSPECTIVE = 1;
+
+
+
+        return IS_PERSPECTIVE;
+    }
+
+
+    void reset_perspective() {
+        IS_PERSPECTIVE = false;
+    }
+
+    SDL_FRect get_perspective_rect(SDL_FRect r){
+        return SDL_FRect{
+            r.x,
+            r.y,
+            (r.w * perspective[0][0] + r.h * perspective[1][0] + perspective[2][0]) / 
+                (r.w * perspective[0][2] + r.h * perspective[1][2] + perspective[2][2]),
+            (r.w * perspective[0][1] + r.h * perspective[1][1] + perspective[2][1]) /
+                (r.w * perspective[0][2] + r.h * perspective[1][2] + perspective[2][2])
+        };
     }
 
     void set_rect(SDL_FRect r){
@@ -319,7 +408,7 @@ public:
         
     }
 
-    SDL_FRect placed_rect(SDL_FRect r) const {
+    SDL_FRect placed_rect(SDL_FRect r){
         double world_x = r.x + x;
         double world_y = r.y + y;
 
@@ -336,8 +425,26 @@ public:
         r.y = screen_y;
         r.w = r.w * camera_zoom;
         r.h = r.h * camera_zoom;
+        update_placed_vertices(screen_x, screen_y);
 
         return r;
+    }
+    void update_placed_vertices(double screen_x, double screen_y){
+        for (int i = 0; i < 4; i++) {
+                vertices.placed_vertices[i].position.x =
+                    screen_x + vertices.vertices[i].position.x * camera_zoom;
+
+                vertices.placed_vertices[i].position.y =
+                    screen_y + vertices.vertices[i].position.y * camera_zoom;
+                
+            }
+    }
+    void update_placed_vertices_a(float a){
+                for (int i = 0; i < 4; i++) {
+
+                vertices.placed_vertices[i].color.a = a;
+                
+            }
     }
     Sprite(const Sprite&) = delete;
 Sprite& operator=(const Sprite&) = delete;
