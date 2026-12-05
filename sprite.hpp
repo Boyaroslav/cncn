@@ -68,6 +68,8 @@ private:
 
     bool in_fade = true; // есть ли исчезающий спрайт при смене главного спрайта
 
+    std::vector<std::unique_ptr<Sprite>> children;
+
 public:
     bool IGNORE_CAMERA = false;
     ~Sprite() {
