@@ -35,6 +35,8 @@
 #define LUA_COMMAND_MOVE_SPRITE "move"
 #define LUA_COMMAND_CAMERA_COMMAND "camera"
 
+#define LUA_GET_EVENTS "get_events"
+
 struct LuaCoroutine
 {
     lua_State *co;
