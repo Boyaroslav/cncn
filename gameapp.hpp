@@ -162,7 +162,8 @@ bool Screen::init_()
             SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
             SDL_SetRenderTarget(renderer, nullptr);
             log("LD: " + std::string(file));
-            sprites.emplace_back(renderer, file.c_str(), x, y, w, h);
+            float ld_speed = get_value("LD_SPEED");
+            sprites.emplace_back(renderer, file.c_str(), x, y, w, h, ld_speed);
             std::cout << sprites.size() << "\n";
             log(sprites[sprites.size() - 1].get_rect());
             return sprites.size()-1;
@@ -428,13 +429,14 @@ void Screen::handleEvent(bool isnext_needed)
             last_id++;
             earg *a = &apool[current_event->args_offset];
             const char *file = get_from_spool(a->value);
+            float ld_speed = get_value("LD_SPEED");
             // todo - сделать файл sprite.pak
             // где будут храниться все файлы + их имена
             // после этого сделать в спрайте чтобы он искал текстуру там по имени файла
             SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
             SDL_SetRenderTarget(renderer, nullptr);
             log("LD: " + std::string(file));
-            sprites.emplace_back(renderer, file);
+            sprites.emplace_back(renderer, file, ld_speed);
             std::cout << sprites.size() << "\n";
             log(sprites[sprites.size() - 1].get_rect());
         }
