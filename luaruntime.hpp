@@ -37,6 +37,8 @@
 #define LUA_COMMAND_SPRITE_SET_PERSPECTIVE "sprite_set_perspective"
 
 
+#define LUA_GET_EVENTS "get_events"
+
 struct LuaCoroutine
 {
     lua_State *co;
