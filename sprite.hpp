@@ -71,6 +71,7 @@ private:
     std::vector<std::unique_ptr<Sprite>> children;
 
 public:
+    Sprite *parent = nullptr; // для тех кто рендерится на папу
     bool IGNORE_CAMERA = false;
     ~Sprite()
     {
@@ -521,7 +522,6 @@ public:
                 screen_y + vertices.vertices[i].position.y * camera_zoom;
         }
     }
-
     void update_placed_vertices_a(float a)
     {
         for (int i = 0; i < 4; i++)
@@ -530,7 +530,6 @@ public:
             vertices.placed_vertices[i].color.a = a;
         }
     }
-
     Sprite(const Sprite &) = delete;
     Sprite &operator=(const Sprite &) = delete;
 

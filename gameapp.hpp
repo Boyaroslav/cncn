@@ -19,6 +19,8 @@
 
 #include "menus.hpp"
 
+#define lm (*layers)
+
 
 bool Screen::init_()
     {
@@ -113,6 +115,7 @@ bool Screen::init_()
         camera = std::make_unique<Camera>();
         audio = std::make_unique<Audio>();
         camera->init(renderer, width, height);
+        layers = std::make_unique<LayerManager>();
 
         SDL_GetRendererInfo(renderer, &textbox->info);
 
@@ -163,27 +166,25 @@ bool Screen::init_()
             SDL_SetRenderTarget(renderer, nullptr);
             log("LD: " + std::string(file));
             float ld_speed = get_value("LD_SPEED");
-            sprites.emplace_back(renderer, file.c_str(), x, y, w, h, ld_speed);
-            std::cout << sprites.size() << "\n";
-            log(sprites[sprites.size() - 1].get_rect());
-            return sprites.size()-1;
+
+            return layers->emplace(renderer, file.c_str(), x, y, w, h, ld_speed);
         };
         lua_runtime.MOVE = [this](int i, int x, int y, int t)
         {
             if (i < 0){
-                i = sprites.size() + i;
+                i = layers->size() + i;
             }
 
-            sprites[i].move(x, y, t);
+            lm[i]->move(x, y, t);
         };
 
         lua_runtime.CAMERA_COMMAND = [this](int tx, int ty, double zoom, double angle, int type, double duration){
             camera->add_operation(tx, ty, zoom, angle, type, duration);
         };
         lua_runtime.SPRITE_SET_PERSPECTIVE = [this](int i, float skewx, float skewy){
-            if(i<0) i = sprites.size() - i;
-            if(i > sprites.size() || i < 0) log("Lua Runtime: Index out of range error.");
-            else sprites[i].set_perspective(skewx, skewy);
+            if(i<0) i = layers->size() - i;
+            if(i > layers->size() || i < 0) log("Lua Runtime: Index out of range error.");
+            else lm[i]->set_perspective(skewx, skewy);
         };
         return true;
 }
@@ -236,7 +237,7 @@ void Screen::main_menu(){
         need_to_do = [this]{
             textbox->cl();
             camera->camera_reset();
-            sprites.clear();
+            layers->clear();
             
             bg.clear();
             
@@ -334,7 +335,7 @@ bool Screen::change_scene(const char *scene_name)
         current_event = nullptr;
         if_result = 1;
         NEED_MORE_EVENTS = 1;
-        sprites.clear();
+        layers->clear();
         var_waiting = "";
 
         Scene &sc = scenes[index];
@@ -436,9 +437,8 @@ void Screen::handleEvent(bool isnext_needed)
             SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
             SDL_SetRenderTarget(renderer, nullptr);
             log("LD: " + std::string(file));
-            sprites.emplace_back(renderer, file, ld_speed);
-            std::cout << sprites.size() << "\n";
-            log(sprites[sprites.size() - 1].get_rect());
+            layers->emplace(renderer, file, ld_speed);
+  
         }
         break;
 
@@ -460,7 +460,7 @@ void Screen::handleEvent(bool isnext_needed)
 
         case 7: // CHSPR who sprite
         {
-            if (sprites.size() > 0){
+            if (layers->size() > 0){
             earg *a = &apool[current_event->args_offset];
             uint32_t index;
             if (a->type == ARG_STRING)
@@ -474,9 +474,9 @@ void Screen::handleEvent(bool isnext_needed)
 
             const char *sprite_name = get_from_spool(apool[current_event->args_offset + 1].value);
 
-            sprites[index].load_texture(renderer, sprite_name);
-            sprites[index].set_texture_change_speed(get_value("LD_SPEED"));
-            sprites[index].start_transition(sprites[index].get_last());
+            lm[index]->load_texture(renderer, sprite_name);
+            lm[index]->set_texture_change_speed(get_value("LD_SPEED"));
+            lm[index]->start_transition(lm[index]->get_last());
         }
         }
         break;
@@ -525,7 +525,7 @@ void Screen::handleEvent(bool isnext_needed)
 
         case 10: // MV x y t
         {
-            if(sprites.size() > 0){
+            if(layers->size() > 0){
             int id = apool[current_event->args_offset].value;
             int x = apool[current_event->args_offset + 1].value;
             int y = apool[current_event->args_offset + 2].value;
@@ -539,7 +539,7 @@ void Screen::handleEvent(bool isnext_needed)
             }
             std::cout << "[MV] x=" << x << " y=" << y << " t=" << t << "\n";
             // t это время за которое надо переместить - todo
-            sprites[id].move(x, y, t);
+            lm[id]->move(x, y, t);
             }
         }
         break;
@@ -568,13 +568,13 @@ void Screen::handleEvent(bool isnext_needed)
             log("LDXYWH: " + std::string(file));
             if (ld_speed == 0)
             {
-                sprites.emplace_back(renderer, file, x, y, w, h);
+                layers->emplace(renderer, file, x, y, w, h);
             }
             else
             {
-                sprites.emplace_back(renderer, file, x, y, w, h, ld_speed);
+                layers->emplace(renderer, file, x, y, w, h, ld_speed);
             }
-            log(sprites[sprites.size() - 1].get_rect());
+
         }
         break;
 
@@ -849,8 +849,8 @@ void Screen::handleEvent(bool isnext_needed)
             int id = apool[current_event->args_offset].value;
 
             log("HIDE: " + std::to_string(id));
-            log("INFO " + std::to_string(sprites.size()));
-            sprites[id].hide();
+            log("INFO " + std::to_string(layers->size()));
+            lm[id]->hide();
 
 
         }
@@ -878,17 +878,17 @@ void Screen::handleEvent(bool isnext_needed)
         case 43: // SHOW
         {
             int id = apool[current_event->args_offset].value;
-            sprites[id].show();
+            lm[id]->show();
         }
         break;
 
         case 44: // DEL
         {
-            sprites.erase(sprites.begin() + apool[current_event->args_offset].value);
+            layers->erase(apool[current_event->args_offset].value);
         }
         case 45: // DELSPRITES
         {
-            sprites.clear();
+            layers->clear();
         }
         }
 }
@@ -1121,10 +1121,7 @@ void Screen::update_and_render()
 
         SDL_RenderClear(renderer);
         bg.draw(renderer);
-        if (sprites.size()>0){
-        std::for_each(sprites.begin(), sprites.end(), [this, delta_time](Sprite &sprite)
-                 { sprite.update(delta_time); sprite.draw(renderer); });
-        }
+        layers->draw(renderer, delta_time);
         if (!camera->TEXTBOX_IS_NOT_ZOOMED){
             textbox->draw(renderer);
         }
@@ -1240,7 +1237,7 @@ void Screen::qload(){
 
     IS_CCNVL = 0;
 
-    sprites.clear();
+    layers->clear();
     uint32_t nl; fread(&nl, sizeof(uint32_t), 1, save_file);
     file_name.resize(nl);
     fread(&file_name[0], sizeof(char), nl, save_file);
@@ -1268,12 +1265,7 @@ void Screen::qload(){
     std::cout<<"SCENE "<<current_scene->name<<"\n";
 
     bg.read_yourself(save_file, renderer);
-    uint32_t ss; fread(&ss, sizeof(uint32_t), 1, save_file);
-    sprites.reserve(ss);
-    for(int i=0; i<ss; i++){
-        sprites.emplace_back();
-        sprites.back().read_yourself(save_file, renderer);
-    }
+    layers->read_yourself(save_file, renderer);
     //change_scene(current_scene_name.c_str());
 
 
@@ -1331,11 +1323,7 @@ void Screen::write_states(FILE *save_file){
     save_vars(save_file);
 
     bg.write_yourself(save_file);
-    uint32_t ss = sprites.size();
-    fwrite(&ss, sizeof(uint32_t), 1, save_file);
-    for (Sprite &s: sprites){
-        s.write_yourself(save_file);
-    }
+    layers->write_yourself(save_file);
 
     textbox->write_yourself(save_file);
 

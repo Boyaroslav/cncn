@@ -22,7 +22,6 @@
 #include "gamemixer.hpp"
 #include "luaruntime.hpp"
 #include "camera.hpp"
-#include <setjmp.h>
 
 class Screen
 {
@@ -68,6 +67,9 @@ public:
     std::string file_name;
     std::unique_ptr<TextBox> textbox;
     std::unique_ptr<Audio> audio;
+    std::unique_ptr<LayerManager> layers;
+    LayerManager lm;
+
     SDL_Event e{};
     bool WAS_MOTION = false;
 
